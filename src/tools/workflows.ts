@@ -6,7 +6,11 @@
  * - Filtre nesnelerinde tam sayı alanları gönderilmezse sunucu 0 kabul eder;
  *   bu yüzden "filtre yok" için -1 (ürün filtresindeki ID'lerde 0) açıkça doldurulur.
  * - Sayfalama Ticimax'ta BaslangicIndex/KayitSayisi iledir; burada 1'den başlayan
- *   "sayfa" ve "sayfaBoyutu" kullanılır.
+ *   "sayfa" ve "sayfaBoyutu" kullanılır. Dikkat: SelectSiparis'te BaslangicIndex
+ *   kayıt sırası DEĞİL, 0'dan başlayan sayfa numarasıdır (canlı mağazada doğrulandı).
+ * - Sipariş durum kodlarının WSDL'deki adları (OnSiparis = 0 …) mağaza panelindeki
+ *   adlarla aynı değildir (0 = "Siparişiniz Alındı"); kullanıcıya SiparisDurumu
+ *   alanındaki mağaza etiketi gösterilir.
  * - Stok ve fiyat güncellemeleri önce önizleme (dryRun) gösterir; mevcut değerler
  *   okunur, yalnızca istenen alanlar değişir.
  * - Sipariş durumu ve kargo takip numarası müşteriye bildirim tetikleyebileceği
@@ -103,6 +107,9 @@ function pick(o: Rec, keys: string[]): Rec {
   return out;
 }
 
+const STATUS_NOTE =
+  'Kod adları WSDL\'den gelir ve mağaza panelindeki adlardan farklı olabilir: 0 "OnSiparis" panelde "Siparişiniz Alındı" (yeni sipariş; ödemesi onaylı olabilir), 1 "Onay Bekliyor", 2 "Onaylandı". Yanıttaki SiparisDurumu alanı mağazanın kendi etiketidir; ödeme onayı için odemeDurumu filtresini kullanın.';
+
 const PAGE_SCHEMA: Record<string, JsonSchema> = {
   sayfa: { type: "integer", minimum: 1, description: "Sayfa numarası (1'den başlar)" },
   sayfaBoyutu: { type: "integer", minimum: 1, maximum: 100, description: "Sayfadaki kayıt sayısı (varsayılan 25, en çok 100)" },
@@ -192,10 +199,11 @@ export function workflowTools(ctx: ExecContext): ToolDef[] {
     };
   }
 
-  async function selectOrders(filter: Rec, index: number, size: number, sort = "ID", dir = "DESC"): Promise<Rec[]> {
+  /** pageIndex 0'dan başlayan sayfa numarasıdır; Ticimax BaslangicIndex'i sayfa olarak yorumlar. */
+  async function selectOrders(filter: Rec, pageIndex: number, size: number, sort = "ID", dir = "DESC"): Promise<Rec[]> {
     const r = await callOperation(ctx, "SiparisServis.SelectSiparis", {
       f: orderFilter(filter),
-      s: { BaslangicIndex: index, KayitSayisi: size, SiralamaDegeri: sort, SiralamaYonu: dir },
+      s: { BaslangicIndex: pageIndex, KayitSayisi: size, SiralamaDegeri: sort, SiralamaYonu: dir },
     });
     return asList(r);
   }
@@ -388,7 +396,7 @@ export function workflowTools(ctx: ExecContext): ToolDef[] {
   const searchOrders = tool({
     name: "ticimax_search_orders",
     title: "Sipariş ara / listele",
-    description: `Siparişleri tarih aralığı, durum, ödeme durumu, sipariş no, üye ve kargo takip numarasına göre listeler (en yeni önce). Tarih verilmezse son 7 gün. Durumlar: ${orderStatuses.join(", ")}.`,
+    description: `Siparişleri tarih aralığı, durum, ödeme durumu, sipariş no, üye ve kargo takip numarasına göre listeler (en yeni önce). Tarih verilmezse son 7 gün. Durum kodları (sırasıyla 0, 1, 2 …): ${orderStatuses.join(", ")}. ${STATUS_NOTE}`,
     operations: ["SelectSiparis"],
     inputSchema: {
       type: "object",
@@ -408,7 +416,7 @@ export function workflowTools(ctx: ExecContext): ToolDef[] {
       additionalProperties: false,
     },
     handler: async (a) => {
-      const { index, size, page } = paging(a);
+      const { size, page } = paging(a);
       const byId = int(a, "siparisId");
       const byNo = str(a, "siparisNo", 60);
       const filter: Rec = {};
@@ -427,7 +435,7 @@ export function workflowTools(ctx: ExecContext): ToolDef[] {
       const withLines = bool(a, "urunleriGetir", false);
       filter.UrunGetir = withLines;
       filter.OdemeGetir = true;
-      const list = await selectOrders(filter, index, size);
+      const list = await selectOrders(filter, page - 1, size);
       const items = list.map((o) => {
         const s = orderSummary(o);
         if (withLines) s.Urunler = asList(o.Urunler).map((l) => pick(l, ["UrunAdi", "StokKodu", "Adet", "Tutar", "KdvOrani", "DurumAd"]));
@@ -461,7 +469,7 @@ export function workflowTools(ctx: ExecContext): ToolDef[] {
     name: "ticimax_sales_summary",
     title: "Satış özeti raporu",
     description:
-      "Tarih aralığındaki siparişlerden ciro, sipariş sayısı, ortalama sepet ve ürün adedini hesaplar; güne, sipariş durumuna, ödeme tipine ya da ürüne göre kırılım verir. İptal/iade/silinmiş siparişler varsayılan olarak hariç tutulur. Tutarlar Ticimax'taki SiparisToplamTutari alanından, para birimine göre ayrı hesaplanır.",
+      `Tarih aralığındaki TÜM siparişleri sayfa sayfa okuyup ciro, sipariş sayısı, ortalama sepet ve ürün adedini hesaplar; güne, sipariş durumuna, ödeme tipine, kaynağa (kanal) ya da ürüne göre kırılım verir. İptal/iade/silinmiş siparişler varsayılan olarak hariç tutulur. Kesinleşen ciro için odemeDurumu="Onaylandi" verin. Tutarlar SiparisToplamTutari alanından, para birimine göre ayrı hesaplanır. ${STATUS_NOTE}`,
     operations: ["SelectSiparis"],
     inputSchema: {
       type: "object",
@@ -470,6 +478,7 @@ export function workflowTools(ctx: ExecContext): ToolDef[] {
         bitis: { type: "string", description: "yyyy-MM-dd (varsayılan: bugün)" },
         gruplama: { type: "string", enum: ["gun", "durum", "odemeTipi", "kaynak", "urun"], description: "Varsayılan gun" },
         iptalIadeDahil: { type: "boolean", description: "true = iptal/iade/silinmiş siparişleri de say" },
+        odemeDurumu: { type: "string", enum: paymentStatuses, description: "Yalnızca bu ödeme durumundaki siparişler (kesinleşen ciro için Onaylandi)" },
         maxSiparis: { type: "integer", minimum: 100, maximum: 20000, description: "İşlenecek en fazla sipariş (varsayılan 3000)" },
         ilkN: { type: "integer", minimum: 1, maximum: 200, description: "urun gruplamasında gösterilecek ürün sayısı (varsayılan 25)" },
       },
@@ -482,17 +491,30 @@ export function workflowTools(ctx: ExecContext): ToolDef[] {
       const maxOrders = int(a, "maxSiparis", 100, 20000) ?? 3000;
       const topN = int(a, "ilkN", 1, 200) ?? 25;
       const excluded = new Set(["Iptal", "Iade", "Silinmis", "TeslimOncesiIptal", "IptalTalebi", "IadeOdemeYapildi", "CuzdanaIade"]);
+      const payment = str(a, "odemeDurumu");
+      const filter: Rec = { SiparisTarihiBas: start, SiparisTarihiSon: end, UrunGetir: group === "urun", OdemeGetir: group === "odemeTipi" };
+      if (payment) filter.OdemeDurumu = statusIndex(payment, paymentStatuses, "odemeDurumu");
       const pageSize = 100;
-      const orders: Rec[] = [];
-      let fetched = 0;
-      for (let index = 0; index < maxOrders; index += pageSize) {
-        const page = await selectOrders({ SiparisTarihiBas: start, SiparisTarihiSon: end, UrunGetir: group === "urun", OdemeGetir: group === "odemeTipi" }, index, pageSize, "ID", "ASC");
-        fetched += page.length;
-        orders.push(...page);
-        if (page.length < pageSize) break;
+      const maxPages = Math.ceil(maxOrders / pageSize);
+      const parallel = 3;
+      // Sayfalar sabit bir sırayla (ID azalan) okunur; aynı sipariş iki sayfaya
+      // düşerse (okuma sırasında yeni sipariş gelirse) ID ile tekilleştirilir.
+      const byId = new Map<unknown, Rec>();
+      let complete = false;
+      for (let p = 0; p < maxPages && !complete; p += parallel) {
+        const batch = await Promise.all(
+          Array.from({ length: Math.min(parallel, maxPages - p) }, (_, i) => selectOrders(filter, p + i, pageSize, "ID", "DESC")),
+        );
+        for (const page of batch) {
+          for (const o of page) byId.set(o.ID ?? `${byId.size}`, o);
+          if (page.length < pageSize) complete = true;
+        }
       }
-      const statusName = (o: Rec) => (typeof o.Durum === "number" ? orderStatuses[o.Durum] : undefined) ?? String(o.SiparisDurumu ?? "");
-      const counted = includeCancelled ? orders : orders.filter((o) => !excluded.has(statusName(o)));
+      const orders = [...byId.values()];
+      const fetched = orders.length;
+      const codeName = (o: Rec) => (typeof o.Durum === "number" ? orderStatuses[o.Durum] : undefined) ?? "";
+      const statusName = (o: Rec) => String(o.SiparisDurumu ?? "") || codeName(o) || "bilinmiyor";
+      const counted = includeCancelled ? orders : orders.filter((o) => !excluded.has(codeName(o)));
       const total = (o: Rec) => (typeof o.SiparisToplamTutari === "number" ? o.SiparisToplamTutari : typeof o.ToplamTutar === "number" ? o.ToplamTutar : 0);
 
       const byCurrency = new Map<string, { siparis: number; ciro: number }>();
@@ -532,10 +554,11 @@ export function workflowTools(ctx: ExecContext): ToolDef[] {
       return format(
         {
           aralik: { baslangic: start.slice(0, 10), bitis: end.slice(0, 10) },
+          ...(payment ? { odemeDurumu: payment } : {}),
           islenenSiparis: fetched,
           hesabaKatilan: counted.length,
           haricTutulan: includeCancelled ? 0 : orders.length - counted.length,
-          ...(fetched >= maxOrders ? { uyari: `Sipariş sayısı ${maxOrders} sınırına ulaştı; sonuçlar eksik olabilir. maxSiparis değerini artırın ya da aralığı daraltın.` } : {}),
+          ...(!complete ? { uyari: `Sipariş sayısı ${maxOrders} sınırına ulaştı; sonuçlar eksik olabilir. maxSiparis değerini artırın ya da aralığı daraltın.` } : {}),
           genel,
           gruplama: group,
           kirilim: rows,

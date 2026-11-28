@@ -84,6 +84,31 @@ describe("sipariş araçları", () => {
     expect(out.kirilim).toHaveLength(2);
   });
 
+  it("satış özeti BaslangicIndex'i sayfa numarası olarak gönderip son sayfaya kadar okur", async () => {
+    // 250 siparişlik mağaza: sayfa 0 ve 1 doludur (100), sayfa 2'de 50 kayıt vardır.
+    const wo = (id: number) => `<a:WebSiparis><a:Durum>0</a:Durum><a:ID>${id}</a:ID><a:ParaBirimi>TRY</a:ParaBirimi><a:SiparisDurumu>Siparişiniz Alındı</a:SiparisDurumu><a:SiparisTarihi>2026-11-27T10:00:00</a:SiparisTarihi><a:SiparisToplamTutari>10</a:SiparisToplamTutari></a:WebSiparis>`;
+    const { run, calls } = setup({}, (op, body) => {
+      const page = Number(/<dc:BaslangicIndex>(\d+)<\/dc:BaslangicIndex>/.exec(body)![1]);
+      const size = Number(/<dc:KayitSayisi>(\d+)<\/dc:KayitSayisi>/.exec(body)![1]);
+      const ids = Array.from({ length: size }, (_, i) => 250 - page * size - i).filter((id) => id > 0);
+      return soap(op, `<SelectSiparisResult>${ids.map(wo).join("")}</SelectSiparisResult>`);
+    });
+    const out = JSON.parse(await run("ticimax_sales_summary", { baslangic: "2026-11-27", bitis: "2026-11-27", gruplama: "durum", odemeDurumu: "Onaylandi" }));
+    expect(out.islenenSiparis).toBe(250);
+    expect(out.uyari).toBeUndefined();
+    expect(out.genel[0]).toMatchObject({ siparisSayisi: 250, ciro: 2500 });
+    expect(out.kirilim).toEqual([{ anahtar: "Siparişiniz Alındı", paraBirimi: "TRY", siparisSayisi: 250, ciro: 2500 }]);
+    const pages = calls.map((c) => Number(/<dc:BaslangicIndex>(\d+)</.exec(c.body)![1]));
+    expect(pages).toEqual([0, 1, 2]);
+    expect(calls[0]!.body).toContain("<dc:OdemeDurumu>1</dc:OdemeDurumu>");
+  });
+
+  it("sipariş listesinde 2. sayfa BaslangicIndex=1 olarak gider", async () => {
+    const { run, calls } = setup({}, (op) => soap(op, "<SelectSiparisResult></SelectSiparisResult>"));
+    await run("ticimax_search_orders", { sayfa: 2, sayfaBoyutu: 25 });
+    expect(calls[0]!.body).toContain("<dc:BaslangicIndex>1</dc:BaslangicIndex>");
+  });
+
   it("366 günden uzun aralıkları reddeder", async () => {
     const { run } = setup({}, () => "");
     await expect(run("ticimax_sales_summary", { baslangic: "2023-01-01", bitis: "2025-01-01" })).rejects.toThrow(/en fazla 366/);
