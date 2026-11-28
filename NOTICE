@@ -1,0 +1,18 @@
+ticimax-mcp — Ticimax için resmi olmayan MCP sunucusu
+Telif hakkı (c) 2026 Switas Consultancy — https://switas.com
+
+Bu proje Switas Consultancy (https://switas.com) tarafından geliştirilmekte ve
+sürdürülmektedir. Bağımsız bir topluluk entegrasyonudur; Ticimax'ın resmi ürünü
+değildir ve Ticimax tarafından onaylanmamıştır.
+
+Üçüncü taraf içerikler
+----------------------
+- "Ticimax" adı sahibinin markasıdır ve burada yalnızca bu entegrasyonun Ticimax
+  altyapısıyla ilişkisini belirtmek için kullanılmıştır. Ticimax logosu
+  kullanılmamıştır; assets/ ve public/ klasörlerindeki simge bu projeye aittir.
+
+- wsdl/ klasöründeki dosyalar, Ticimax web servislerinin herkese açık WSDL/XSD
+  tanımlarıdır (https://demo.ticimax.com/Servis/*.svc?wsdl). Başvuru ve katalog
+  üretimi amacıyla değiştirilmeden eklenmiştir; tüm hakları sahibine aittir ve bu
+  projenin MIT lisansı kapsamında değildir. catalog/ticimax-catalog.json bu
+  tanımlardan otomatik üretilmiştir.

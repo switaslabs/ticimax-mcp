@@ -1,0 +1,29 @@
+# Bağımlılıklar ve derleme çıktısı
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Gizli bilgiler — gerçek kimlik bilgilerini asla commit etmeyin
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Mağaza verisi içerebilecek yerel çıktılar
+downloads/
+*.log
+npm-debug.log*
+
+# Yerel editör / işletim sistemi
+.DS_Store
+.idea/
+.vscode/
+
+# Yerel Claude ayarları
+.claude/settings.local.json
+
+# Vercel yerel klasörü
+.vercel/

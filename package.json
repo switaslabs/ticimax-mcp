@@ -1,0 +1,65 @@
+{
+  "name": "ticimax-mcp",
+  "version": "0.1.0",
+  "description": "Ticimax e-ticaret altyapısı için resmi olmayan Model Context Protocol (MCP) sunucusu. Geliştiren: Switas Consultancy (https://switas.com). Ticimax tarafından onaylanmamıştır.",
+  "type": "module",
+  "bin": {
+    "ticimax-mcp": "dist/index.js"
+  },
+  "main": "dist/index.js",
+  "files": [
+    "dist",
+    "catalog",
+    "assets",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "start": "node dist/index.js",
+    "catalog": "node scripts/build-catalog.mjs",
+    "wsdl:fetch": "node scripts/fetch-wsdl.mjs",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "setup:hooks": "git config core.hooksPath .githooks",
+    "prepublishOnly": "npm run check:secrets && npm run typecheck && npm test && npm run build"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "ticimax",
+    "e-ticaret",
+    "eticaret",
+    "siparis",
+    "stok",
+    "claude",
+    "unofficial",
+    "resmi-olmayan"
+  ],
+  "author": "Switas Consultancy (https://switas.com)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/switaslabs/ticimax-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/switaslabs/ticimax-mcp/issues"
+  },
+  "homepage": "https://github.com/switaslabs/ticimax-mcp#readme",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "fast-xml-parser": "^5.12.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

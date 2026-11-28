@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ticimax MCP Sunucusu (Resmi Olmayan)</title>
+  <meta name="description" content="Ticimax e-ticaret altyapısı için resmi olmayan Model Context Protocol (MCP) sunucusu. Geliştiren: Switas Consultancy.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/icon.png">
+  <style>
+    :root { --bg: #f6f8fb; --fg: #14213d; --muted: #5b6b80; --card: #fff; --line: #e2e8f0; --accent: #2563eb; --code: #eef2f7; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0f1722; --fg: #e6edf5; --muted: #9aa9bb; --card: #16212f; --line: #243245; --accent: #4f8cff; --code: #1d2a3b; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 48px 16px 64px; }
+    header { display: flex; gap: 16px; align-items: center; margin-bottom: 24px; }
+    header img { width: 64px; height: 64px; }
+    h1 { font-size: 1.6rem; margin: 0; }
+    .muted { color: var(--muted); }
+    section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin: 16px 0; }
+    h2 { font-size: 1.1rem; margin: 0 0 8px; }
+    code, pre { background: var(--code); border-radius: 6px; font: 0.9rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+    code { padding: 1px 6px; }
+    pre { padding: 12px; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+    ol, ul { padding-left: 20px; margin: 8px 0; }
+    a { color: inherit; }
+    footer { margin-top: 32px; font-size: 0.9rem; }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="/icon.png" alt="">
+    <div>
+      <h1>Ticimax MCP Sunucusu</h1>
+      <div class="muted">Ticimax e-ticaret altyapısı için Model Context Protocol sunucusu · <span class="badge">Resmi olmayan</span></div>
+    </div>
+  </header>
+
+  <section>
+    <h2>Bu adres nedir?</h2>
+    <p>Bu, Ticimax altyapısıyla çalışan mağazaları Claude gibi yapay zekâ asistanlarına bağlayan bir MCP sunucusudur. Asistanınıza sipariş, ürün, stok ve satış raporlarını sorabilir; izin verirseniz stok ve fiyat güncelleyebilirsiniz.</p>
+    <p class="muted">Bu sunucu Ticimax'ın resmi ürünü değildir ve Ticimax tarafından onaylanmamıştır. <a href="https://switas.com">Switas Consultancy</a> tarafından geliştirilen bağımsız bir entegrasyondur.</p>
+  </section>
+
+  <section>
+    <h2>Claude.ai'ye bağlanma</h2>
+    <ol>
+      <li>Claude.ai'de <strong>Settings → Connectors → Add custom connector</strong> yolunu açın.</li>
+      <li>Ad olarak <code>Ticimax</code>, URL olarak <code id="mcp-url">https://&lt;bu-adres&gt;/api/mcp</code> girin. OAuth Client ID/Secret alanlarını boş bırakın.</li>
+      <li><strong>Connect</strong> düğmesine basın. Açılan ekranda <strong>mağaza adresinizi</strong> ve Ticimax panelinden aldığınız <strong>web servis yetki kodunu</strong> girin, izin düzeyini seçin.</li>
+      <li>Bilgiler mağazanıza küçük bir okuma isteğiyle doğrulanır ve Claude.ai'ye geri dönersiniz.</li>
+    </ol>
+    <p class="muted">Yetki kodunuz bu sunucuda saklanmaz; şifrelenerek yalnızca bağlantı anahtarınızın içinde taşınır. Erişimi kesmek için bağlayıcıyı kaldırın ya da Ticimax panelinde yetki kodunu yenileyin.</p>
+  </section>
+
+  <section>
+    <h2>Claude Code</h2>
+    <pre id="cc">claude mcp add --transport http ticimax https://&lt;bu-adres&gt;/api/mcp</pre>
+  </section>
+
+  <section>
+    <h2>Güvenlik</h2>
+    <ul>
+      <li>Varsayılan salt okumadır; yazma ve müşteriye etki eden işlemler ayrı izin ister.</li>
+      <li>Stok ve fiyat değişiklikleri önce önizleme gösterir.</li>
+      <li>Sipariş durumu, kargo, iade gibi işlemler her seferinde açık onay ister.</li>
+      <li>Müşteri ad, e-posta, telefon ve adresleri varsayılan olarak maskelenir.</li>
+    </ul>
+  </section>
+
+  <footer class="muted">
+    © <a href="https://switas.com">Switas Consultancy</a> · <a href="https://github.com/switaslabs/ticimax-mcp">Kaynak kod ve dokümantasyon</a> · MIT Lisansı
+  </footer>
+</main>
+<script>
+  // Bağlantı adresini bu sayfanın adresinden doldur.
+  const url = location.origin + "/api/mcp";
+  document.getElementById("mcp-url").textContent = url;
+  document.getElementById("cc").textContent = "claude mcp add --transport http ticimax " + url;
+</script>
+</body>
+</html>
