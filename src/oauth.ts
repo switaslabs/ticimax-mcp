@@ -342,7 +342,7 @@ ${modeHtml}${extras}
 ${error ? `<div class="err" role="alert">${escapeHtml(error)}</div>` : ""}
 <button type="submit">${multi ? "Doğrula ve bağlan" : "İzin ver ve bağlan"}</button>
 </form></div>
-<footer class="muted">© <a href="https://switas.com">Switas Consultancy</a> · <a href="${DOCS}">ticimax-mcp</a><br>Bu sunucu Ticimax'ın resmi ürünü değildir ve Ticimax tarafından onaylanmamıştır.</footer>
+<footer class="muted">© <a href="https://switas.com">Switas Consultancy</a> · <a href="${DOCS}">ticimax-mcp</a> · <a href="https://www.feedance.com/platform/ticimax">Ticimax ürün feed'i: Feedance</a><br>Bu sunucu Ticimax'ın resmi ürünü değildir ve Ticimax tarafından onaylanmamıştır.</footer>
 </main></body></html>`;
   const formTarget = new URL(ar.redirectUri).origin;
   return new Response(html, {

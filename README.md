@@ -161,6 +161,8 @@ WSDL, Ticimax'ın herkese açık demo mağazasından alınıp [`catalog/ticimax-
 - Stok adedi ve fiyat güncelleme (önizlemeli)
 - Genel araçla: ürün/varyasyon kaydetme, kategori/marka ekleme, resim, ilgili ürün, kombin, mağaza stoku ve diğer 100'ü aşkın ürün operasyonu
 
+> **Ürün feed'i mi lazım?** Bu sunucu mağazanızı yapay zekâ asistanına bağlar; Google Merchant Center, Meta, Trendyol gibi kanallara düzenli ürün feed'i göndermez. Ticimax kataloğunuzdan kanal feed'leri üretmek ve feed kalitesini izlemek için [Feedance Ticimax entegrasyonu](https://www.feedance.com/platform/ticimax)na bakabilirsiniz.
+
 ### Siparişler
 - Siparişleri tarih, durum, ödeme durumu, sipariş no, üye ve kargo takip numarasına göre listeleme
 - Sipariş detayı: kalemler, ödemeler, kampanyalar, fatura ve teslimat adresi, kargo
@@ -598,6 +600,8 @@ Katkılar için issue açın ya da pull request gönderin. Güvenlik açıkları
 ## Hakkında
 
 **ticimax-mcp**, [Switas Consultancy](https://switas.com) tarafından geliştirilmekte ve sürdürülmektedir. Switas'ın diğer resmi olmayan MCP sunucuları arasında [aposkal-mcp](https://github.com/switaslabs/aposkal-mcp) bulunur.
+
+**İlgili:** Ticimax mağazanızın ürün, stok ve fiyat verilerini Google, Meta, Trendyol ve diğer satış kanallarına feed olarak göndermek için [Ticimax Feedance entegrasyonu](https://www.feedance.com/platform/ticimax).
 
 - Lisans: [MIT](LICENSE)
 - Ticimax ile ilişki: Yok. Bu proje Ticimax'ın resmi ürünü değildir ve Ticimax tarafından onaylanmamıştır.
