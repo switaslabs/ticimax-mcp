@@ -109,6 +109,39 @@ describe("sipariş araçları", () => {
     expect(calls[0]!.body).toContain("<dc:BaslangicIndex>1</dc:BaslangicIndex>");
   });
 
+  it("satış özeti saat penceresi, saatli aralık ve kampanya kırılımı verir", async () => {
+    const k = (ad: string) => `<a:WebSiparisKampanya><a:KampanyaID>1</a:KampanyaID><a:KampanyaTanim>${ad}</a:KampanyaTanim></a:WebSiparisKampanya>`;
+    const wo = (id: number, t: string, tutar: number, kampanyalar: string[]) =>
+      `<a:WebSiparis><a:Durum>2</a:Durum><a:ID>${id}</a:ID><a:Kampanyalar>${kampanyalar.map(k).join("")}</a:Kampanyalar><a:ParaBirimi>TRY</a:ParaBirimi><a:SiparisTarihi>${t}</a:SiparisTarihi><a:SiparisToplamTutari>${tutar}</a:SiparisToplamTutari></a:WebSiparis>`;
+    const orders = [
+      wo(1, "2026-03-13T21:30:00", 100, []),
+      wo(2, "2026-03-13T22:15:00", 1000, ["Gece 1.000 TL İndirim"]),
+      wo(3, "2026-03-14T01:05:00", 2000, ["Gece 1.000 TL İndirim", "3 ve Üzeri %20"]),
+      wo(4, "2026-03-14T09:59:00", 400, ["3 ve Üzeri %20"]),
+      wo(5, "2026-03-14T12:00:00", 800, ["Gece 1.000 TL İndirim"]),
+    ].join("");
+    const { run, calls } = setup({}, (op) => soap(op, `<SelectSiparisResult>${orders}</SelectSiparisResult>`));
+
+    const night = JSON.parse(await run("ticimax_sales_summary", { baslangic: "2026-03-13", bitis: "2026-03-14", baslangicSaati: "22:00", bitisSaati: "10:00", saatAraligi: "22-10", gruplama: "saat" }));
+    expect(night.genel[0]).toMatchObject({ siparisSayisi: 3, ciro: 3400 });
+    expect(night.kirilim.map((r: { anahtar: string }) => r.anahtar)).toEqual(["01", "09", "22"]);
+    expect(calls[0]!.body).toContain("<dc:SiparisTarihiBas>2026-03-13T22:00:00</dc:SiparisTarihiBas>");
+    expect(calls[0]!.body).toContain("<dc:SiparisTarihiSon>2026-03-14T10:00:59</dc:SiparisTarihiSon>");
+    expect(calls[0]!.body).toContain("<dc:KampanyaGetir>false</dc:KampanyaGetir>");
+
+    const byCampaign = JSON.parse(await run("ticimax_sales_summary", { baslangic: "2026-03-13", bitis: "2026-03-14", gruplama: "kampanya" }));
+    expect(calls.at(-1)!.body).toContain("<dc:KampanyaGetir>true</dc:KampanyaGetir>");
+    expect(byCampaign.genel[0]).toMatchObject({ siparisSayisi: 5, ciro: 4300 });
+    expect(byCampaign.kirilim[0]).toMatchObject({ anahtar: "Gece 1.000 TL İndirim", siparisSayisi: 3, ciro: 3800 });
+    expect(byCampaign.kirilim.find((r: { anahtar: string }) => r.anahtar === "(kampanyasız)")).toMatchObject({ ciro: 100 });
+
+    const onlyNight = JSON.parse(await run("ticimax_sales_summary", { baslangic: "2026-03-13", bitis: "2026-03-14", saatAraligi: "22-10", kampanyaIcerir: "gece" }));
+    expect(onlyNight.genel[0]).toMatchObject({ siparisSayisi: 2, ciro: 3000 });
+
+    await expect(run("ticimax_sales_summary", { saatAraligi: "22" })).rejects.toThrow(/HH-HH/);
+    await expect(run("ticimax_sales_summary", { baslangicSaati: "25:00" })).rejects.toThrow(/HH:mm/);
+  });
+
   it("366 günden uzun aralıkları reddeder", async () => {
     const { run } = setup({}, () => "");
     await expect(run("ticimax_sales_summary", { baslangic: "2023-01-01", bitis: "2025-01-01" })).rejects.toThrow(/en fazla 366/);
