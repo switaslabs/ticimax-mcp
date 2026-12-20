@@ -2,6 +2,12 @@
 
 **ticimax-mcp** ([Switas Consultancy](https://switas.com)) projesindeki önemli değişiklikler bu dosyada listelenir.
 
+## [Yayımlanmadı]
+
+### Eklenenler
+
+- `ticimax_sales_summary`: `saat` ve `kampanya` gruplamaları; `baslangicSaati` / `bitisSaati` (HH:mm) ile saatli aralık, `saatAraligi` ("22-10" gibi, gece yarısını geçebilir) ile her gün tekrarlayan saat penceresi ve `kampanyaIcerir` ile yalnızca belirli kampanyanın uygulandığı siparişlerin sayılması. Gece kampanyası gibi saat bazlı kampanyaların cirosu tek çağrıda hesaplanabilir.
+
 ## [0.1.0] - 2026-11-28
 
 ### Eklenenler

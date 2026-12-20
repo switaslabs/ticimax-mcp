@@ -476,23 +476,50 @@ export function workflowTools(ctx: ExecContext): ToolDef[] {
       properties: {
         baslangic: { type: "string", description: "yyyy-MM-dd (varsayılan: 29 gün önce)" },
         bitis: { type: "string", description: "yyyy-MM-dd (varsayılan: bugün)" },
-        gruplama: { type: "string", enum: ["gun", "durum", "odemeTipi", "kaynak", "urun"], description: "Varsayılan gun" },
+        gruplama: { type: "string", enum: ["gun", "saat", "durum", "odemeTipi", "kaynak", "urun", "kampanya"], description: "Varsayılan gun. saat = sipariş saatine (00–23) göre; kampanya = siparişe uygulanan kampanya adına göre (birden çok kampanyalı sipariş her kampanyada sayılır, toplamlar 'genel' alanındadır)" },
+        baslangicSaati: { type: "string", description: "HH:mm — aralık baslangic tarihinin bu saatinde başlar (varsayılan 00:00). Ör. gece kampanyası için 22:00" },
+        bitisSaati: { type: "string", description: "HH:mm — aralık bitis tarihinin bu saatinde biter (varsayılan 23:59). Ör. 10:00" },
+        saatAraligi: { type: "string", description: "Her gün için tekrarlayan saat penceresi \"HH-HH\" (bitiş hariç); gece yarısını geçebilir. Ör. \"22-10\" yalnızca 22:00–09:59 arası siparişleri sayar" },
+        kampanyaIcerir: { type: "string", description: "Yalnızca adı bu metni içeren bir kampanyanın uygulandığı siparişleri say (büyük/küçük harf duyarsız)" },
         iptalIadeDahil: { type: "boolean", description: "true = iptal/iade/silinmiş siparişleri de say" },
         odemeDurumu: { type: "string", enum: paymentStatuses, description: "Yalnızca bu ödeme durumundaki siparişler (kesinleşen ciro için Onaylandi)" },
         maxSiparis: { type: "integer", minimum: 100, maximum: 20000, description: "İşlenecek en fazla sipariş (varsayılan 3000)" },
-        ilkN: { type: "integer", minimum: 1, maximum: 200, description: "urun gruplamasında gösterilecek ürün sayısı (varsayılan 25)" },
+        ilkN: { type: "integer", minimum: 1, maximum: 200, description: "urun ve kampanya gruplamasında gösterilecek satır sayısı (varsayılan 25)" },
       },
       additionalProperties: false,
     },
     handler: async (a) => {
-      const [start, end] = dateRange(a, 30, 366);
+      let [start, end] = dateRange(a, 30, 366);
+      const hm = (k: string) => {
+        const v = str(a, k, 5);
+        if (v && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw new PolicyError(`"${k}" HH:mm biçiminde olmalıdır`);
+        return v;
+      };
+      const startTime = hm("baslangicSaati");
+      const endTime = hm("bitisSaati");
+      if (startTime) start = `${start.slice(0, 10)}T${startTime}:00`;
+      if (endTime) end = `${end.slice(0, 10)}T${endTime}:59`;
+      if (start > end) throw new PolicyError("Aralığın başlangıcı bitişinden sonra olamaz");
+      const window = str(a, "saatAraligi", 5);
+      let hourFrom = -1;
+      let hourTo = -1;
+      if (window) {
+        const m = /^([01]?\d|2[0-3])-([01]?\d|2[0-4])$/.exec(window);
+        if (!m) throw new PolicyError('"saatAraligi" "HH-HH" biçiminde olmalıdır, ör. "22-10"');
+        hourFrom = Number(m[1]);
+        hourTo = Number(m[2]) % 24;
+        if (hourFrom === hourTo) throw new PolicyError('"saatAraligi" başlangıç ve bitiş saati aynı olamaz');
+      }
+      const inWindow = (h: number) => hourFrom < 0 || (hourFrom < hourTo ? h >= hourFrom && h < hourTo : h >= hourFrom || h < hourTo);
+      const campaignText = str(a, "kampanyaIcerir", 100)?.toLocaleLowerCase("tr");
       const group = str(a, "gruplama", 20) ?? "gun";
       const includeCancelled = bool(a, "iptalIadeDahil", false);
       const maxOrders = int(a, "maxSiparis", 100, 20000) ?? 3000;
       const topN = int(a, "ilkN", 1, 200) ?? 25;
       const excluded = new Set(["Iptal", "Iade", "Silinmis", "TeslimOncesiIptal", "IptalTalebi", "IadeOdemeYapildi", "CuzdanaIade"]);
       const payment = str(a, "odemeDurumu");
-      const filter: Rec = { SiparisTarihiBas: start, SiparisTarihiSon: end, UrunGetir: group === "urun", OdemeGetir: group === "odemeTipi" };
+      const needCampaigns = group === "kampanya" || !!campaignText;
+      const filter: Rec = { SiparisTarihiBas: start, SiparisTarihiSon: end, UrunGetir: group === "urun", OdemeGetir: group === "odemeTipi", KampanyaGetir: needCampaigns };
       if (payment) filter.OdemeDurumu = statusIndex(payment, paymentStatuses, "odemeDurumu");
       const pageSize = 100;
       const maxPages = Math.ceil(maxOrders / pageSize);
@@ -514,7 +541,17 @@ export function workflowTools(ctx: ExecContext): ToolDef[] {
       const fetched = orders.length;
       const codeName = (o: Rec) => (typeof o.Durum === "number" ? orderStatuses[o.Durum] : undefined) ?? "";
       const statusName = (o: Rec) => String(o.SiparisDurumu ?? "") || codeName(o) || "bilinmiyor";
-      const counted = includeCancelled ? orders : orders.filter((o) => !excluded.has(codeName(o)));
+      const hourOf = (o: Rec) => {
+        const m = /T(\d{2}):/.exec(String(o.SiparisTarihi ?? ""));
+        return m ? Number(m[1]) : -1;
+      };
+      const campaignNames = (o: Rec) => [...new Set(asList(o.Kampanyalar).map((k) => String(k.KampanyaTanim ?? k.KampanyaID ?? "").trim()).filter(Boolean))];
+      const counted = orders.filter(
+        (o) =>
+          (includeCancelled || !excluded.has(codeName(o))) &&
+          inWindow(hourOf(o)) &&
+          (!campaignText || campaignNames(o).some((n) => n.toLocaleLowerCase("tr").includes(campaignText))),
+      );
       const total = (o: Rec) => (typeof o.SiparisToplamTutari === "number" ? o.SiparisToplamTutari : typeof o.ToplamTutar === "number" ? o.ToplamTutar : 0);
 
       const byCurrency = new Map<string, { siparis: number; ciro: number }>();
@@ -538,6 +575,11 @@ export function workflowTools(ctx: ExecContext): ToolDef[] {
       for (const o of counted) {
         const pb = String(o.ParaBirimi ?? "TRY") || "TRY";
         if (group === "gun") add(String(o.SiparisTarihi ?? "").slice(0, 10), total(o), 0, pb);
+        else if (group === "saat") add(hourOf(o) < 0 ? "bilinmiyor" : String(hourOf(o)).padStart(2, "0"), total(o), 0, pb);
+        else if (group === "kampanya") {
+          const names = campaignNames(o);
+          for (const n of names.length ? names : ["(kampanyasız)"]) add(n, total(o), 0, pb);
+        }
         else if (group === "durum") add(statusName(o), total(o), 0, pb);
         else if (group === "kaynak") add(String(o.SiparisKaynagi ?? "bilinmiyor") || "bilinmiyor", total(o), 0, pb);
         else if (group === "odemeTipi") {
@@ -548,16 +590,16 @@ export function workflowTools(ctx: ExecContext): ToolDef[] {
         }
       }
       let rows = [...groups].map(([k, g]) => ({ anahtar: k.split("\u0000")[0], paraBirimi: g.paraBirimi, siparisSayisi: g.siparis, ciro: round2(g.ciro), ...(group === "urun" ? { adet: g.adet } : {}) }));
-      if (group === "urun") rows = rows.sort((x, y) => y.ciro - x.ciro).slice(0, topN);
+      if (group === "urun" || group === "kampanya") rows = rows.sort((x, y) => y.ciro - x.ciro).slice(0, topN);
       else rows = rows.sort((x, y) => String(x.anahtar).localeCompare(String(y.anahtar)));
 
       return format(
         {
-          aralik: { baslangic: start.slice(0, 10), bitis: end.slice(0, 10) },
+          aralik: { baslangic: startTime ? start.slice(0, 16) : start.slice(0, 10), bitis: endTime ? end.slice(0, 16) : end.slice(0, 10), ...(window ? { saatAraligi: window } : {}), ...(campaignText ? { kampanyaIcerir: str(a, "kampanyaIcerir", 100) } : {}) },
           ...(payment ? { odemeDurumu: payment } : {}),
           islenenSiparis: fetched,
           hesabaKatilan: counted.length,
-          haricTutulan: includeCancelled ? 0 : orders.length - counted.length,
+          haricTutulan: orders.length - counted.length,
           ...(!complete ? { uyari: `Sipariş sayısı ${maxOrders} sınırına ulaştı; sonuçlar eksik olabilir. maxSiparis değerini artırın ya da aralığı daraltın.` } : {}),
           genel,
           gruplama: group,
